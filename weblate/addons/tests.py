@@ -100,6 +100,7 @@ from weblate.trans.models import (
     Vote,
     WorkflowSetting,
 )
+from weblate.trans.source_edit import edit_source
 from weblate.trans.tasks import BackgroundTaskRequest
 from weblate.trans.tests.test_views import (
     ComponentTestCase,
@@ -11426,6 +11427,48 @@ class AutoTranslateAddonTest(ComponentTestCase):
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_auto_change_event_uses_triggering_user(self) -> None:
         self.assert_auto_change_event(self.user)
+
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    def test_source_change_retranslates_needs_rewriting_units(self) -> None:
+        addon = AutoTranslateAddon.create(
+            acting_user=get_test_actor(self),
+            project=self.project,
+            run=False,
+            configuration={
+                "component": None,
+                "q": "state:needs-rewriting",
+                "auto_source": "mt",
+                "engines": ["weblate-translation-memory"],
+                "threshold": 80,
+                "mode": "translate",
+            },
+        )
+        unit = self.get_unit()
+        unit.translate(self.user, "Previous translation", STATE_TRANSLATED)
+        source = unit.source_unit
+        memory = Memory.objects.create(
+            source_language=self.component.source_language,
+            target_language=unit.translation.language,
+            source="Updated source",
+            target="Updated translation",
+            origin="test",
+            status=Memory.STATUS_ACTIVE,
+        )
+        MemoryScope.objects.create(
+            memory=memory, scope=MemoryScope.SCOPE_USER, user=addon.user
+        )
+
+        with self.captureOnCommitCallbacks(execute=True):
+            edit_source(
+                source,
+                self.user,
+                content_hash=source.content_hash,
+                source=["Updated source"],
+            )
+
+        unit.refresh_from_db()
+        self.assertEqual(unit.target, "Updated translation")
+        self.assertEqual(unit.state, STATE_TRANSLATED)
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_auto_change_event_mt_uses_addon_access_and_keeps_actor(self) -> None:
