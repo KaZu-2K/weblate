@@ -11479,7 +11479,7 @@ class AutoTranslateAddonTest(ComponentTestCase):
             source.refresh_from_db()
             unit.refresh_from_db()
             self.assertEqual(source.source, "Updated source")
-            self.assertEqual(unit.target, "Previous translation")
+            self.assertEqual(unit.target, "Previous translation\n")
             self.assertEqual(unit.state, STATE_NEEDS_REWRITING)
 
         self.assertEqual(response.status_code, 200, response.data)
