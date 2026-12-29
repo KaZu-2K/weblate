@@ -11429,6 +11429,11 @@ class AutoTranslateAddonTest(ComponentTestCase):
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_source_change_retranslates_needs_rewriting_units(self) -> None:
+        self.component = self.create_json_mono(
+            project=self.project, name="issue-23821-json"
+        )
+        self.translation = self.get_translation()
+        self.assertEqual(self.component.file_format, "json")
         self.make_manager()
         self.component.manage_units = True
         self.component.save()
@@ -11471,6 +11476,11 @@ class AutoTranslateAddonTest(ComponentTestCase):
                 },
                 format="json",
             )
+            source.refresh_from_db()
+            unit.refresh_from_db()
+            self.assertEqual(source.source, "Updated source")
+            self.assertEqual(unit.target, "Previous translation")
+            self.assertEqual(unit.state, STATE_NEEDS_REWRITING)
 
         self.assertEqual(response.status_code, 200, response.data)
 
