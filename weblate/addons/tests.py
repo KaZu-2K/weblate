@@ -11430,6 +11430,9 @@ class AutoTranslateAddonTest(ComponentTestCase):
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_source_change_retranslates_needs_rewriting_units(self) -> None:
+        self.make_manager()
+        self.component.manage_units = True
+        self.component.save()
         addon = AutoTranslateAddon.create(
             acting_user=get_test_actor(self),
             project=self.project,
