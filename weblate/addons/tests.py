@@ -100,7 +100,6 @@ from weblate.trans.models import (
     Vote,
     WorkflowSetting,
 )
-from weblate.trans.source_edit import edit_source
 from weblate.trans.tasks import BackgroundTaskRequest
 from weblate.trans.tests.test_views import (
     ComponentTestCase,
@@ -11461,13 +11460,19 @@ class AutoTranslateAddonTest(ComponentTestCase):
             memory=memory, scope=MemoryScope.SCOPE_USER, user=addon.user
         )
 
+        api = APIClient()
+        api.force_authenticate(self.user)
         with self.captureOnCommitCallbacks(execute=True):
-            edit_source(
-                source,
-                self.user,
-                content_hash=source.content_hash,
-                source=["Updated source"],
+            response = api.post(
+                f"/api/units/{source.pk}/source/",
+                {
+                    "content_hash": source.content_hash,
+                    "source": ["Updated source"],
+                },
+                format="json",
             )
+
+        self.assertEqual(response.status_code, 200, response.data)
 
         unit.refresh_from_db()
         self.assertEqual(unit.target, "Updated translation")
